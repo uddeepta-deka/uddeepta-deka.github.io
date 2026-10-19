@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: sync-latest-resume
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -26,13 +26,22 @@ jobs:
 
       - name: Download the newest CV release
         id: resume
+        env:
+          RELEASE_TAG: ${{ github.event.client_payload.release_tag }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p assets/resume
+          # A notification pins the completed release; scheduled/manual runs use latest.
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" =~ ^[0-9]{14}$ ]] || { echo "Invalid CV release tag" >&2; exit 1; }
+            pdf_url="https://github.com/uddeepta-deka/my_CV/releases/download/$RELEASE_TAG/resume.pdf"
+          else
+            pdf_url="https://github.com/uddeepta-deka/my_CV/releases/latest/download/resume.pdf"
+          fi
           curl --fail --location --retry 3 \
             --output /tmp/resume.pdf \
-            https://github.com/uddeepta-deka/my_CV/releases/latest/download/resume.pdf
+            "$pdf_url"
           test "$(head -c 5 /tmp/resume.pdf)" = "%PDF-"
 
           if cmp --silent /tmp/resume.pdf assets/resume/resume.pdf; then
